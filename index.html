@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BTC-AI v33: Hyper-Active Scalper</title>
+    <style>
+        /* --- THEME: INSTITUTIONAL DARK --- */
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap');
+        
+        :root {
+            --bg-core: #050505;
+            --bg-panel: #111111;
+            --neon-green: #00ff66; 
+            --neon-red: #ff0044;   
+            --neon-gold: #ffcc00;  
+            --neon-blue: #00ccff;
+            --profit-purple: #d946ef;  
+            --fvg-color: #9933ff; 
+            --text-main: #ffffff;
+            --text-dim: #666;
+        }
+
+        * { box-sizing: border-box; scrollbar-width: thin; }
+        
+        body {
+            background-color: var(--bg-core);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- GRID LAYOUT --- */
+        .app-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr 340px;
+            height: 100vh;
+            gap: 2px;
+            background: #222;
+        }
+
+        @media (max-width: 1100px) {
+            .app-grid { grid-template-columns: 1fr; height: auto; overflow-y: auto; display: block; }
+            .panel { min-height: auto !important; border-bottom: 1px solid #333; padding-bottom: 30px; }
+            body { overflow-y: auto; }
+        }
+
+        .panel {
+            background: var(--bg-panel);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        /* --- COMMON UI --- */
+        .header-tag {
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .price-display {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.8rem;
+            font-weight: 800;
+            text-align: center;
+            margin: 5px 0;
+        }
+        .pump { color: var(--neon-green); text-shadow: 0 0 20px rgba(0,255,100,0.2); }
+        .dump { color: var(--neon-red); text-shadow: 0 0 20px rgba(255,0,68,0.2); }
+
+        /* --- SENTIMENT GRAPH --- */
+        .sentiment-box {
+            background: #1a1a1c;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+        .bar-container {
+            height: 15px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            margin-top: 5px;
+        }
+        .bar-bull { height: 100%; background: var(--neon-green); width: 50%; transition: width 0.5s ease; }
+        .bar-bear { height: 100%; background: var(--neon-red); width: 50%; transition: width 0.5s ease; }
+        .sentiment-stats {
+            display: flex; justify-content: space-between; margin-top: 5px;
+            font-family: 'JetBrains Mono'; font-weight: 800; font-size: 0.8rem;
+        }
+
+        /* --- PROFIT MSG --- */
+        .profit-msg-box {
+            border: 1px solid #333; padding: 10px; border-radius: 8px; background: #0f0f10;
+            font-size: 0.85rem; margin-bottom: 10px;
+        }
+
+        /* --- METERS --- */
+        .meter-container { background: #000; padding: 8px; border-radius: 6px; border: 1px solid #222; }
+        .bar-bg { height: 6px; background: #333; border-radius: 3px; overflow: hidden; display: flex; margin-top: 5px; }
+        .bar-fill { height: 100%; transition: width 0.5s; }
+
+        /* --- SIGNAL CARDS --- */
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 10px;
+        }
+        .signal-card {
+            background: #161616;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            position: relative;
+            transition: transform 0.2s;
+        }
+        .signal-card:hover { transform: translateY(-2px); border-color: #555; }
+        
+        .signal-card.bull, .signal-card.scalp-buy { 
+            border-left: 4px solid var(--neon-green); 
+            background: linear-gradient(90deg, rgba(0, 255, 102, 0.05) 0%, rgba(0,0,0,0) 100%);
+        }
+        .signal-card.bear, .signal-card.scalp-sell { 
+            border-left: 4px solid var(--neon-red); 
+            background: linear-gradient(90deg, rgba(255, 0, 68, 0.05) 0%, rgba(0,0,0,0) 100%);
+        }
+        .signal-card.wait {
+            border-left: 4px solid var(--neon-gold);
+            background: rgba(255, 204, 0, 0.05);
+        }
+        
+        .tag { font-size: 0.65rem; padding: 2px 6px; border-radius: 3px; font-weight: bold; margin-right: 3px; display: inline-block; }
+        .tag-fvg { background: var(--fvg-color); color: white; }
+        .tag-ob { background: var(--neon-blue); color: black; }
+        .tag-trend { background: var(--neon-gold); color: black; }
+        .tag-scalp { background: #333; color: #ccc; border: 1px solid #555; }
+        .tag-risk { background: #ff4444; color: white; border: none; }
+        .tag-mom { background: #00ccff; color: black; }
+
+        /* --- MAGNETS UI --- */
+        .magnet-box {
+            background: #0f0f0f;
+            border: 1px solid #333;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+        }
+        .magnet-row {
+            display: flex; justify-content: space-between; 
+            font-family: 'JetBrains Mono'; font-size: 0.9rem;
+            padding: 8px; margin-top: 4px;
+            border-radius: 4px;
+            align-items: center;
+        }
+        .mag-up { background: rgba(255, 0, 68, 0.1); border: 1px solid rgba(255, 0, 68, 0.3); color: var(--neon-red); }
+        .mag-down { background: rgba(0, 255, 85, 0.1); border: 1px solid rgba(0, 255, 85, 0.3); color: var(--neon-green); }
+        .mag-icon { font-size: 1.2rem; margin-right: 10px; }
+
+        /* --- LOGS --- */
+        .log-box { font-family: 'JetBrains Mono'; font-size: 0.75rem; overflow-y: auto; flex: 1; height: 200px; }
+        .log-entry { padding: 6px 4px; border-bottom: 1px solid #222; display: flex; justify-content: space-between; }
+        .log-entry:hover { background: #1a1a1a; }
+
+        /* --- PAPER TRADING DASHBOARD --- */
+        .paper-panel {
+            background: #0d0d0d;
+            border: 1px solid var(--neon-gold);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+        .paper-balance {
+            font-family: 'JetBrains Mono';
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: white;
+            text-align: right;
+        }
+        .paper-pnl { font-size: 0.9rem; text-align: right; font-weight: bold; }
+        .pnl-pos { color: var(--neon-green); }
+        .pnl-neg { color: var(--neon-red); }
+
+        .active-trade-card {
+            background: #1a1a1a; border: 1px solid #333; padding: 8px; margin-top: 5px; border-radius: 4px;
+            font-family: 'JetBrains Mono'; font-size: 0.75rem;
+        }
+
+        button {
+            background: #222; color: white; border: 1px solid #444; 
+            padding: 10px; width: 100%; cursor: pointer; font-weight: bold;
+            text-transform: uppercase; margin-top: 5px;
+            transition: background 0.3s;
+        }
+        button:hover { background: #333; border-color: #666; }
+        button.active { background: var(--neon-gold); color: black; border-color: yellow; }
+        
+        /* MODE TOGGLE */
+        .mode-switch {
+            display: flex; gap: 5px; margin-bottom: 10px;
+        }
+        .mode-btn {
+            flex: 1; padding: 8px; font-size: 0.7rem; border: 1px solid #333; 
+            background: #111; color: #666; cursor: pointer; text-align: center;
+        }
+        .mode-btn.selected {
+            background: var(--neon-blue); color: black; border-color: var(--neon-blue);
+        }
+        .mode-btn.risk {
+            background: var(--neon-red); color: white; border-color: var(--neon-red);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 0, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 0, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 0, 68, 0); }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="app-grid">
+
+    <!-- LEFT PANEL -->
+    <div class="panel">
+        <div class="header-tag">INSTITUTIONAL DATA</div>
+        <div id="price" class="price-display">Loading..</div>
+
+        <!-- SENTIMENT GRAPH -->
+        <div class="sentiment-box">
+            <div style="color:#aaa; font-size:0.8rem; font-weight:700;">📊 MARKET SENTIMENT</div>
+            <div class="bar-container">
+                <div id="bar-bull" class="bar-bull"></div>
+                <div id="bar-bear" class="bar-bear"></div>
+            </div>
+            <div class="sentiment-stats">
+                <span id="txt-bull" style="color:var(--neon-green)">50% BULLS</span>
+                <span id="txt-bear" style="color:var(--neon-red)">50% BEARS</span>
+            </div>
+        </div>
+
+        <!-- WHALE METER -->
+        <div class="meter-container" style="margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#aaa;">
+                <span>🐋 WHALE DELTA (Agg)</span>
+                <span id="whale-txt">Wait...</span>
+            </div>
+            <div class="bar-bg">
+                <div id="w-buy" class="bar-fill" style="background:var(--neon-green); width:50%"></div>
+                <div id="w-sell" class="bar-fill" style="background:var(--neon-red); width:50%"></div>
+            </div>
+        </div>
+
+        <!-- ORDER BOOK PRESSURE -->
+        <div class="meter-container" style="margin-top:5px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#aaa;">
+                <span>📊 OB PRESSURE</span>
+                <span id="ob-txt">Wait...</span>
+            </div>
+            <div class="bar-bg">
+                <div id="ob-buy" class="bar-fill" style="background:var(--neon-blue); width:50%"></div>
+                <div id="ob-sell" class="bar-fill" style="background:#ff00aa; width:50%"></div>
+            </div>
+            <div id="ob-list" style="margin-top:8px; font-family:'JetBrains Mono'; font-size:0.7rem;"></div>
+        </div>
+        
+        <button id="btn-voice" style="margin-top:auto;">🔊 ENABLE AI AUDIO</button>
+    </div>
+
+    <!-- MIDDLE PANEL -->
+    <div class="panel" style="background: #0a0a0a;">
+        <div class="header-tag">
+            <span>AI STRATEGY MATRIX (v33)</span>
+            <span id="global-bias" style="color:#666">BIAS: NEUTRAL</span>
+        </div>
+        
+        <!-- STRATEGY TOGGLE -->
+        <div class="mode-switch">
+            <div id="mode-safe" class="mode-btn selected" onclick="setMode('safe')">🛡️ SAFE MODE</div>
+            <div id="mode-scalp" class="mode-btn" onclick="setMode('scalp')">🔥 HYPER SCALP (1M)</div>
+        </div>
+
+        <!-- PROFIT PROTECTION -->
+        <div class="profit-msg-box">
+            <div style="color: var(--profit-purple); font-weight: 700; margin-bottom: 5px;">💰 AI STATUS</div>
+            <div id="ai-msg" style="line-height: 1.4; color:#bbb; font-size: 0.8rem;">
+                Initializing...
+            </div>
+        </div>
+
+        <!-- MAGNETS -->
+        <div class="magnet-box">
+            <div style="font-size:0.75rem; color:#aaa; margin-bottom:4px;">🧲 LIQUIDITY MAGNETS</div>
+            <div id="heatmap-list"></div>
+        </div>
+
+        <!-- SIGNALS -->
+        <div id="matrix-container" class="matrix-grid">
+            <div style="text-align:center; padding:20px; color:#444;">WAITING FOR CANDLE CLOSE...</div>
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="panel">
+        <!-- PAPER TRADING DASHBOARD -->
+        <div class="paper-panel">
+            <div class="header-tag" style="border:none; color:var(--neon-gold);">TRADES</div>
+            <div class="paper-balance" id="paper-bal">$10,000.00</div>
+            <div class="paper-pnl" id="paper-pnl">PnL: $0.00</div>
+            
+            <div style="margin-top:10px; font-size:0.7rem; color:#888; text-transform:uppercase;">Active Positions</div>
+            <div id="active-trades-list">
+                <div style="text-align:center; padding:10px; color:#444;">NO ACTIVE TRADES</div>
+            </div>
+        </div>
+
+        <div class="header-tag">
+            <span>WHALE FEED</span>
+            <span style="color:var(--neon-gold)">> $100k</span>
+        </div>
+        
+        <div id="whale-log" class="log-box"></div>
+    </div>
+
+</div>
+
+<!-- JAVASCRIPT LOGIC -->
+<script type="module">
+    // --- GLOBAL STATE ---
+    let lastPrice = 0;
+    let voiceEnabled = false;
+    let isSpeaking = false;
+    let aggressiveMode = false; 
+    
+    let paperBalance = 10000;
+    let activeTrades = []; 
+    let totalPnL = 0;
+
+    // ADDED 1m TIMEFRAME FOR SCALPING
+    const TIMEFRAMES = ['1m', '5m', '15m', '1h']; 
+    let globalTrend = 'NEUTRAL';
+
+    let whaleBuyVol = 0, whaleSellVol = 0;
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    window.setMode = function(mode) {
+        if(mode === 'scalp') {
+            aggressiveMode = true;
+            document.getElementById('mode-scalp').className = 'mode-btn risk'; 
+            document.getElementById('mode-safe').className = 'mode-btn';
+            document.getElementById('ai-msg').innerHTML = '<span style="color:var(--neon-red)">🔥 HYPER SCALP ACTIVE.</span> 1m/5m Momentum + Reversals.';
+            playSound('entry'); 
+        } else {
+            aggressiveMode = false;
+            document.getElementById('mode-scalp').className = 'mode-btn';
+            document.getElementById('mode-safe').className = 'mode-btn selected'; 
+            document.getElementById('ai-msg').innerHTML = '<span style="color:var(--neon-blue)">🛡️ SAFE MODE ACTIVE.</span> Strict Criteria (Trend + FVG).';
+        }
+        runFullScan(); 
+    };
+
+    function playTone(freq, type, duration) {
+        if (!voiceEnabled) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSound(type) {
+        if(type === 'profit') { playTone(880, 'sine', 0.1); setTimeout(()=>playTone(1760, 'sine', 0.3), 100); } 
+        if(type === 'stop') { playTone(150, 'sawtooth', 0.4); } 
+        if(type === 'entry') { playTone(440, 'triangle', 0.2); } 
+    }
+
+    async function init() {
+        try {
+            connectBinance();
+            startScanner();
+            updatePaperUI();
+            window.setMode('safe'); 
+        } catch(e) { console.error("Init Error", e); }
+    }
+
+    // --- BINANCE CONNECTION ---
+    function connectBinance() {
+        const ws = new WebSocket('wss://stream.binance.com:9443/stream?streams=btcusdt@trade/btcusdt@aggTrade/btcusdt@depth10@1000ms');
+        ws.onmessage = e => {
+            const msg = JSON.parse(e.data);
+            if(msg.stream.includes('trade') && !msg.stream.includes('agg')) {
+                const p = parseFloat(msg.data.p);
+                updatePrice(p);
+                checkPaperTrades(p);
+            }
+            if(msg.stream.includes('aggTrade')) updateWhaleMeter(msg.data);
+            if(msg.stream.includes('depth')) updateOrderBook(msg.data);
+        };
+    }
+
+    function updatePrice(p) {
+        const el = document.getElementById('price');
+        el.innerText = p.toFixed(2);
+        el.className = `price-display ${p > lastPrice ? 'pump' : 'dump'}`;
+        updateMagnets(p);
+        lastPrice = p;
+    }
+
+    // --- PAPER TRADING ENGINE ---
+    function executePaperTrade(signal, tf) {
+        // Allow multiple scalp trades if timeframe is different
+        const existing = activeTrades.find(t => t.tf === tf);
+        if(existing) return;
+
+        const riskPct = aggressiveMode ? 0.02 : 0.02; 
+        const riskAmount = paperBalance * riskPct; 
+        
+        const distToStop = Math.abs(signal.entry - signal.stop);
+        if(distToStop === 0) return;
+        
+        let size = riskAmount / distToStop;
+        if(size > (paperBalance / signal.entry)) size = paperBalance / signal.entry;
+
+        const trade = {
+            id: Date.now(),
+            tf: tf,
+            type: signal.type.includes('BUY') ? 'LONG' : 'SHORT',
+            entry: signal.entry,
+            stop: signal.stop,
+            target: signal.target,
+            size: size,
+            pnl: 0
+        };
+
+        activeTrades.push(trade);
+        playSound('entry');
+        if(voiceEnabled) speak(`Opening ${trade.type} on ${tf}`);
+        updatePaperUI();
+    }
+
+    function checkPaperTrades(currentPrice) {
+        let updated = false;
+        
+        activeTrades = activeTrades.filter(trade => {
+            let closeTrade = false;
+            let pnl = 0;
+            if(trade.type === 'LONG') {
+                pnl = (currentPrice - trade.entry) * trade.size;
+                if(currentPrice <= trade.stop) { closeTrade = true; playSound('stop'); }
+                else if(currentPrice >= trade.target) { closeTrade = true; playSound('profit'); }
+            } else {
+                pnl = (trade.entry - currentPrice) * trade.size;
+                if(currentPrice >= trade.stop) { closeTrade = true; playSound('stop'); }
+                else if(currentPrice <= trade.target) { closeTrade = true; playSound('profit'); }
+            }
+            trade.pnl = pnl; 
+
+            if(closeTrade) {
+                paperBalance += pnl;
+                updated = true;
+                if(voiceEnabled && pnl > 0) speak(`Profit booked.`);
+                if(voiceEnabled && pnl < 0) speak(`Stop loss hit.`);
+                return false;
+            }
+            return true;
+        });
+
+        if(activeTrades.length > 0 || updated) updatePaperUI();
+    }
+
+    function updatePaperUI() {
+        document.getElementById('paper-bal').innerText = `$${paperBalance.toFixed(2)}`;
+        let floatingPnL = activeTrades.reduce((acc, t) => acc + t.pnl, 0);
+        const pnlEl = document.getElementById('paper-pnl');
+        pnlEl.innerText = `Floating PnL: $${floatingPnL.toFixed(2)}`;
+        pnlEl.className = `paper-pnl ${floatingPnL >= 0 ? 'pnl-pos' : 'pnl-neg'}`;
+
+        const list = document.getElementById('active-trades-list');
+        if(activeTrades.length === 0) {
+            list.innerHTML = `<div style="text-align:center; padding:10px; color:#444;">NO ACTIVE TRADES</div>`;
+            return;
+        }
+
+        list.innerHTML = activeTrades.map(t => `
+            <div class="active-trade-card">
+                <div style="display:flex; justify-content:space-between; color:${t.type==='LONG'?'var(--neon-green)':'var(--neon-red)'}">
+                    <b>${t.type} (${t.tf})</b>
+                    <b>${t.pnl.toFixed(2)}</b>
+                </div>
+                <div style="display:flex; justify-content:space-between; color:#666; margin-top:2px;">
+                    <span>E: ${t.entry.toFixed(0)}</span>
+                    <span>TP: ${t.target.toFixed(0)}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // --- ANALYSIS ENGINE ---
+    function startScanner() {
+        runFullScan();
+        setInterval(runFullScan, 3000); // Super Fast Scan (3s)
+    }
+
+    async function runFullScan() {
+        await checkGlobalBias(); 
+
+        const promises = TIMEFRAMES.map(async (tf) => {
+            const candles = await fetchCandles(tf, 200);
+            if (!candles || candles.length < 200) return null;
+            return { tf, signal: analyzeConfluence(candles, tf) };
+        });
+
+        const results = await Promise.all(promises);
+
+        const container = document.getElementById('matrix-container');
+        container.innerHTML = ''; 
+        
+        let bullCount = 0, bearCount = 0;
+
+        results.forEach(res => {
+            if(!res) return;
+            const { tf, signal } = res;
+
+            if(signal.type.includes('BUY')) bullCount++;
+            if(signal.type.includes('SELL')) bearCount++;
+
+            renderSignalCard(signal, tf, container);
+
+            if(signal.isActionable) {
+                executePaperTrade(signal, tf);
+            }
+        });
+
+        updateSentimentUI(bullCount, bearCount);
+    }
+
+    function analyzeConfluence(data, tf) {
+        const c = data[data.length-2]; // Last CLOSED candle
+        const p1 = data[data.length-3];
+        
+        let result = { type: 'NEUTRAL', reason: 'Scanning...', tags: [], entry: c.close, stop: 0, target: 0, isActionable: false };
+
+        const ema200 = calculateEMA(data, 200); 
+        const ema50 = calculateEMA(data, 50); 
+        const rsi = calculateRSI(data, 14);
+        const currRSI = rsi[rsi.length-2]; 
+        const atr = calculateATR(data, 14); 
+
+        // --- HYPER SCALP LOGIC (AGGRESSIVE) ---
+        if(aggressiveMode) {
+            
+            // 1. MOMENTUM SCALP BUY (Trend Following)
+            // Trend is UP (Price > EMA50) + RSI Healthy (>50) + Green Candle
+            if(c.close > ema50 && currRSI > 50 && c.close > c.open) {
+                result.type = 'MOMENTUM BUY';
+                result.reason = 'Trend Following Scalp';
+                result.tags.push('SCALP');
+                result.tags.push('MOMENTUM');
+                result.stop = c.low - (atr * 0.5); // Tight stop
+                result.target = c.close + (atr * 1.5);
+                result.isActionable = true;
+            }
+            // 2. MOMENTUM SCALP SELL
+            else if(c.close < ema50 && currRSI < 50 && c.close < c.open) {
+                result.type = 'MOMENTUM SELL';
+                result.reason = 'Trend Following Scalp';
+                result.tags.push('SCALP');
+                result.tags.push('MOMENTUM');
+                result.stop = c.high + (atr * 0.5);
+                result.target = c.close - (atr * 1.5);
+                result.isActionable = true;
+            }
+            // 3. REVERSAL BUY (Dip)
+            // RSI Low (<45) + Green Candle (Engulfing preferred but not strict)
+            else if(currRSI < 45 && c.close > c.open) {
+                result.type = 'REVERSAL BUY';
+                result.reason = 'Oversold Bounce';
+                result.tags.push('RISKY');
+                result.stop = c.low - atr;
+                result.target = c.close + (atr * 2);
+                result.isActionable = true;
+            }
+            // 4. REVERSAL SELL (Top)
+            else if(currRSI > 55 && c.close < c.open) {
+                result.type = 'REVERSAL SELL';
+                result.reason = 'Overbought Reject';
+                result.tags.push('RISKY');
+                result.stop = c.high + atr;
+                result.target = c.close - (atr * 2);
+                result.isActionable = true;
+            }
+            else {
+                 result.type = 'WAITING';
+                 result.reason = `RSI ${currRSI.toFixed(0)} | No Setup`;
+            }
+
+            return result;
+        } 
+        
+        // --- SAFE MODE LOGIC (UNCHANGED) ---
+        else {
+            const candleSize = Math.abs(c.high - c.low);
+            if (candleSize > (atr * 3.5)) {
+                result.type = 'WAIT / SKIP'; result.reason = 'Exhaustion Candle';
+                return result;
+            }
+            if (currRSI > 75 || currRSI < 25) {
+                result.type = 'WAIT'; result.reason = `RSI Extreme (${currRSI.toFixed(0)})`; 
+                return result;
+            }
+
+            const isBullishTrend = c.close > ema200;
+            let fvgBull = (p1.low > data[data.length-4].high); 
+            let fvgBear = (p1.high < data[data.length-4].low);
+
+            if (isBullishTrend) {
+                if (fvgBull || (currRSI < 50 && c.close > c.open && c.close > p1.close)) {
+                    result.type = 'STRONG BUY'; result.reason = 'Trend + FVG'; result.tags.push('TREND-UP');
+                    result.stop = c.low - (atr * 2); result.target = c.close + (atr * 3); result.isActionable = true;
+                }
+            } else {
+                if (fvgBear || (currRSI > 50 && c.close < c.open && c.close < p1.close)) {
+                    result.type = 'STRONG SELL'; result.reason = 'Trend + FVG'; result.tags.push('TREND-DOWN');
+                    result.stop = c.high + (atr * 2); result.target = c.close - (atr * 3); result.isActionable = true;
+                }
+            }
+            result.entry = c.close;
+            return result;
+        }
+    }
+
+    function calculateATR(data, period) {
+        let trSum = 0;
+        for(let i = data.length - period - 1; i < data.length - 1; i++) {
+            let hl = data[i].high - data[i].low;
+            let hc = Math.abs(data[i].high - data[i-1].close);
+            let lc = Math.abs(data[i].low - data[i-1].close);
+            trSum += Math.max(hl, hc, lc);
+        }
+        return trSum / period;
+    }
+
+    function calculateRSI(data, period) {
+        let rsi = [];
+        let gains = 0, losses = 0;
+        for(let i=1; i<data.length; i++) {
+            let change = data[i].close - data[i-1].close;
+            if(change > 0) gains += change; else losses -= change;
+            if(i >= period) {
+                let rs = gains / (losses || 1);
+                rsi.push(100 - (100/(1+rs)));
+                gains = (gains * (period-1) + (change>0?change:0))/period;
+                losses = (losses * (period-1) + (change<0?-change:0))/period;
+            } else { rsi.push(50); }
+        }
+        return rsi;
+    }
+
+    function calculateEMA(data, len) {
+        if(data.length < len) return data[data.length-1].close;
+        const k = 2/(len+1);
+        let ema = data[0].close;
+        for(let i=1; i<data.length; i++) ema = (data[i].close * k) + (ema * (1-k));
+        return ema;
+    }
+
+    async function checkGlobalBias() {
+        const c = await fetchCandles('4h', 200); 
+        if(!c) return;
+        const ema = calculateEMA(c, 50);
+        const last = c[c.length-1].close;
+        globalTrend = (last > ema) ? 'BULLISH' : 'BEARISH';
+        document.getElementById('global-bias').innerText = `HTF BIAS: ${globalTrend}`;
+        document.getElementById('global-bias').style.color = (globalTrend==='BULLISH') ? 'var(--neon-green)' : 'var(--neon-red)';
+    }
+
+    async function fetchCandles(interval, limit=200) {
+        try {
+            const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`);
+            const j = await r.json();
+            return j.map(k => ({ open:parseFloat(k[1]), high:parseFloat(k[2]), low:parseFloat(k[3]), close:parseFloat(k[4]) }));
+        } catch(e) { return null; }
+    }
+
+    function updateWhaleMeter(d) {
+        const val = parseFloat(d.p) * parseFloat(d.q);
+        if(val < 1000) return;
+        const isSell = d.m; 
+        if(isSell) whaleSellVol += val; else whaleBuyVol += val;
+        const total = whaleBuyVol + whaleSellVol;
+        const buyPct = (whaleBuyVol / total) * 100;
+        const sellPct = 100 - buyPct;
+        document.getElementById('w-buy').style.width = `${buyPct}%`;
+        document.getElementById('w-sell').style.width = `${sellPct}%`;
+        document.getElementById('whale-txt').innerHTML = 
+            `<span style="color:var(--neon-green)">${buyPct.toFixed(0)}% BUY</span> | <span style="color:var(--neon-red)">${sellPct.toFixed(0)}% SELL</span>`;
+
+        if(val > 100000) {
+            const log = document.getElementById('whale-log');
+            const item = document.createElement('div');
+            item.className = 'log-entry';
+            const icon = isSell ? '🔻' : '🚀';
+            item.innerHTML = `
+                <div><span style="margin-right:5px;">${icon}</span><span style="color:${isSell?'#ff4444':'#00ff66'}">${isSell?'SELL':'BUY'}</span></div>
+                <div>
+                    <span style="color:white; font-weight:bold;">$${(val/1000).toFixed(0)}k</span>
+                    <span style="color:#666; margin-left:5px;">@ ${parseFloat(d.p).toFixed(0)}</span>
+                </div>
+            `;
+            log.prepend(item);
+            if(log.children.length > 50) log.lastChild.remove();
+        }
+    }
+
+    function updateOrderBook(d) {
+        let bVol = 0, aVol = 0;
+        let html = '';
+        for(let i=0; i<5; i++) {
+            bVol += parseFloat(d.bids[i][1]);
+            aVol += parseFloat(d.asks[i][1]);
+            html += `<div style="display:flex; justify-content:space-between;">
+                <span style="color:#00ccff">${parseFloat(d.bids[i][1]).toFixed(2)}</span>
+                <span style="color:#666">${parseFloat(d.bids[i][0]).toFixed(0)}</span>
+                <span style="color:#ff00aa">${parseFloat(d.asks[i][1]).toFixed(2)}</span>
+            </div>`;
+        }
+        document.getElementById('ob-list').innerHTML = html;
+        let total = bVol + aVol;
+        let bPct = (bVol/total)*100;
+        let sPct = 100 - bPct;
+        document.getElementById('ob-buy').style.width = `${bPct}%`;
+        document.getElementById('ob-sell').style.width = `${sPct}%`;
+        document.getElementById('ob-txt').innerHTML = 
+            `<span style="color:var(--neon-blue)">${bPct.toFixed(0)}% BUY</span> | <span style="color:#ff00aa">${sPct.toFixed(0)}% SELL</span>`;
+    }
+
+    function updateSentimentUI(bulls, bears) {
+        let total = bulls + bears;
+        if (total === 0) total = 1;
+        let bullPct = Math.round((bulls / total) * 100);
+        let bearPct = 100 - bullPct;
+        if(bulls === 0 && bears === 0) { bullPct = 50; bearPct = 50; }
+        document.getElementById('bar-bull').style.width = `${bullPct}%`;
+        document.getElementById('bar-bear').style.width = `${bearPct}%`;
+        document.getElementById('txt-bull').innerText = `${bullPct}% BULLS`;
+        document.getElementById('txt-bear').innerText = `${bearPct}% BEARS`;
+    }
+
+    function updateMagnets(price) {
+        const round = Math.round(price / 500) * 500;
+        const dist = Math.abs(price - round);
+        let magnetType = round > price ? 'RESISTANCE (UP)' : 'SUPPORT (DOWN)';
+        let magnetClass = round > price ? 'mag-up' : 'mag-down';
+        let icon = round > price ? '⬆️' : '⬇️';
+        document.getElementById('heatmap-list').innerHTML = `
+            <div class="magnet-row ${magnetClass}">
+                <div style="display:flex; align-items:center;">
+                    <span class="mag-icon">${icon}</span>
+                    <div>
+                        <div style="font-weight:800;">${round}</div>
+                        <div style="font-size:0.7rem; opacity:0.8;">${magnetType}</div>
+                    </div>
+                </div>
+                <div style="font-family:'JetBrains Mono'; font-weight:bold;">${dist.toFixed(0)} pts</div>
+            </div>
+        `;
+    }
+
+    function renderSignalCard(data, tf, parent) {
+        const div = document.createElement('div');
+        let typeClass = '';
+        if(data.type.includes('BUY')) typeClass = 'bull';
+        if(data.type.includes('SELL')) typeClass = 'bear';
+        if(data.type.includes('WAIT') || data.type.includes('WATCHING')) typeClass = 'wait';
+        
+        let tagsHtml = data.tags.map(t => {
+            let c = t.includes('FVG') ? 'tag-fvg' : (t.includes('TREND') ? 'tag-trend' : (t.includes('RISKY') ? 'tag-risk' : (t.includes('MOMENTUM') ? 'tag-mom' : 'tag-scalp')));
+            return `<span class="tag ${c}">${t}</span>`;
+        }).join('');
+
+        let textColor = '#666';
+        if(typeClass === 'bull') textColor = 'var(--neon-green)';
+        else if(typeClass === 'bear') textColor = 'var(--neon-red)';
+        else if(typeClass === 'wait') textColor = 'var(--neon-gold)';
+
+        div.className = `signal-card ${typeClass}`;
+        div.innerHTML = `
+            <div class="header-tag" style="border:none; margin:0;">${tf} TIMEFRAME</div>
+            <div style="font-size:1.2rem; font-weight:800; color:${textColor}">${data.type}</div>
+            <div style="margin:5px 0;">${tagsHtml}</div>
+            <div style="font-size:0.75rem; color:#aaa; margin-bottom:8px;">${data.reason}</div>
+            ${data.isActionable ? `
+            <div style="background:#000; padding:5px; border-radius:4px; font-family:'JetBrains Mono'; font-size:0.7rem;">
+                <div style="display:flex; justify-content:space-between;"><span>ENTRY:</span> <span style="color:white">${data.entry.toFixed(0)}</span></div>
+                <div style="display:flex; justify-content:space-between;"><span>STOP:</span> <span style="color:#ff4444">${data.stop.toFixed(0)}</span></div>
+                <div style="display:flex; justify-content:space-between;"><span>TARGET:</span> <span style="color:var(--neon-green)">${data.target.toFixed(0)}</span></div>
+            </div>
+            ` : ''}
+        `;
+        parent.appendChild(div);
+    }
+
+    function speak(msg) {
+        if(!voiceEnabled) return;
+        isSpeaking = true;
+        const u = new SpeechSynthesisUtterance(msg);
+        window.speechSynthesis.speak(u);
+        u.onend = () => isSpeaking = false;
+    }
+
+    document.getElementById('btn-voice').onclick = function() {
+        voiceEnabled = !voiceEnabled;
+        if(voiceEnabled && audioCtx.state === 'suspended') audioCtx.resume();
+        this.innerText = voiceEnabled ? "SYSTEM ACTIVE" : "ENABLE AI AUDIO";
+        this.classList.toggle('active');
+    };
+    
+    init();
+</script>
+</body>
+</html>
